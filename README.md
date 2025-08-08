@@ -1,0 +1,52 @@
+# Evolution Simulator (M0)
+
+This repository contains the initial scaffold for a deterministic, high‑performance 2D evolution simulator.
+
+## Quick start
+
+1. **Create a Python environment**.  The project targets Python ≥3.10.  You can use `venv`, Conda or Poetry.  For Conda:
+
+   ```sh
+   conda env create -f infra/environment.yml
+   conda activate evolution-simulator
+   ```
+
+   Or install dependencies directly:
+
+   ```sh
+   pip install -r infra/requirements.txt
+   ```
+
+2. **Run a short simulation**.  The CLI entry point lives under `cli/`.  Use the `simulate.py` script to run a headless simulation:
+
+   ```sh
+   python -m cli.simulate --seed 1 --duration 5 --entity-count 1000 --output-dir runs/exp1
+   ```
+
+   The simulator writes structured logs (Parquet or CSV) and a small SQLite metadata database into the specified output directory.
+
+3. **Run tests**.  The test suite uses `pytest` and `hypothesis` for unit and property tests.  Execute:
+
+   ```sh
+   pytest -q
+   ```
+
+4. **Benchmarks**.  A lightweight benchmark script will be added in a later milestone.  For now you can measure ticks per second by enabling debug logging in `cli.simulate`.
+
+## Repository layout
+
+```
+sim/            # Core simulation modules (ECS, world, physics, genetics, etc.)
+ai/             # Behaviour trees, neural policies and optional LLM planner (stubbed in M0)
+viz/            # Minimal 2D viewer (not implemented in M0)
+cli/            # Command‑line interfaces: simulate, replay, benchmark
+tests/          # Unit and property tests
+experiments/    # Example YAML configurations
+infra/          # Environment, Dockerfile and build scripts
+.agent/         # Planning documents, benchmarks and scratchpad for the development agent
+.github/        # Continuous integration workflows
+```
+
+## Roadmap
+
+This initial commit (`M0`) implements a minimal deterministic ECS with simple movement, an energy loop and structured logging.  Subsequent milestones will introduce sensors, reproduction, predation, AI policies, more sophisticated logging and benchmarking infrastructure.
