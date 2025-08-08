@@ -20,6 +20,12 @@ import numpy as np
 from sim.config import SimConfig, load_config
 from sim.ecs import ECS
 from sim.logging import StructuredLogger, write_metadata, HAS_PYARROW
+from typing import Optional, Any
+
+try:
+    from sim.metrics import start_metrics_server  # type: ignore
+except Exception:  # pragma: no cover - metrics are optional
+    start_metrics_server = None  # type: ignore
 from sim.reproduction import step_reproduction
 from sim.sensors import update_nearest_neighbor_distance
 from sim.physics import step_physics
@@ -62,7 +68,13 @@ def simulate(cfg: SimConfig, seed: int, entity_count: int, output_dir: Path) -> 
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     rng = create_rng(seed)
-    ecs = ECS(max_entities=entity_count, rng=rng, world_width=cfg.world_width, world_height=cfg.world_height)
+    ecs = ECS(
+        max_entities=entity_count,
+        rng=rng,
+        world_width=cfg.world_width,
+        world_height=cfg.world_height,
+        boundary_mode=cfg.boundary_mode,
+    )
     # Spawn initial entities with random positions and velocities
     positions = rng.random((entity_count, 2), dtype=np.float32)
     positions[:, 0] *= cfg.world_width
@@ -74,6 +86,12 @@ def simulate(cfg: SimConfig, seed: int, entity_count: int, output_dir: Path) -> 
         ecs.add_entity((positions[i, 0], positions[i, 1]), (velocities[i, 0], velocities[i, 1]), cfg.initial_energy)
 
     logger = StructuredLogger()
+    metrics: Optional[Any] = None
+    if cfg.metrics_port is not None and start_metrics_server is not None:
+        try:
+            metrics = start_metrics_server(cfg.metrics_port)
+        except Exception:
+            metrics = None
     total_ticks = int(cfg.duration / cfg.dt)
     start_time = time.perf_counter()
     for tick in range(total_ticks):
@@ -95,6 +113,10 @@ def simulate(cfg: SimConfig, seed: int, entity_count: int, output_dir: Path) -> 
         else:
             avg_nearest = 0.0
         logger.log_tick(tick, tick * cfg.dt, alive_count, avg_energy, avg_nearest)
+        if metrics is not None:
+            metrics.alive_count.set(alive_count)
+            metrics.avg_energy.set(avg_energy)
+            metrics.avg_nearest.set(avg_nearest)
         # Reproduction step
         step_reproduction(
             ecs,
@@ -109,6 +131,8 @@ def simulate(cfg: SimConfig, seed: int, entity_count: int, output_dir: Path) -> 
     ticks_per_sec = total_ticks / elapsed if elapsed > 0 else float("inf")
     # Print performance summary
     print(f"Simulation complete: {total_ticks} ticks in {elapsed:.3f}s = {ticks_per_sec:.2f} ticks/s")
+    if metrics is not None:
+        metrics.ticks_per_sec.set(ticks_per_sec)
 
     # Write metrics
     # Choose file extension based on pyarrow availability
@@ -137,6 +161,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--entity-count", type=int, default=None, help="Override initial entity count")
     parser.add_argument("--config", type=str, default=None, help="Path to YAML/JSON config file")
     parser.add_argument("--output-dir", type=str, required=True, help="Directory for logs and artifacts")
+    parser.add_argument(
+        "--boundary-mode",
+        type=str,
+        choices=["reflect", "wrap"],
+        default=None,
+        help="Boundary behavior: 'reflect' (default) or 'wrap' (toroidal)",
+    )
+    parser.add_argument(
+        "--metrics-port",
+        type=int,
+        default=None,
+        help="If provided, start a Prometheus metrics server on this port",
+    )
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
     # Override config with CLI parameters if provided
@@ -144,6 +181,10 @@ def main(argv: list[str] | None = None) -> int:
         cfg.duration = args.duration
     if args.entity_count is not None:
         cfg.initial_entities = args.entity_count
+    if args.boundary_mode is not None:
+        cfg.boundary_mode = args.boundary_mode
+    if args.metrics_port is not None:
+        cfg.metrics_port = args.metrics_port
     # Use overridden initial_entities for spawning
     entity_count = cfg.initial_entities
     simulate(cfg, args.seed, entity_count, Path(args.output_dir))

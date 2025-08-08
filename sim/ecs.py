@@ -26,6 +26,7 @@ class ECS:
     world_width: float
     world_height: float
     initial_capacity: int = 1024
+    boundary_mode: str = "reflect"  # 'reflect' or 'wrap'
 
     # Arrays are created in __post_init__
     positions: np.ndarray = field(init=False)  # shape (N, 2)
@@ -109,25 +110,34 @@ class ECS:
             self.velocities[idx[mask]] *= factors[:, None]
         # Update positions
         self.positions[idx] += self.velocities[idx] * dt
-        # Elastic boundary reflection
-        # Reflect X
-        over = self.positions[idx, 0] > self.world_width
-        if np.any(over):
-            self.positions[idx[over], 0] = 2 * self.world_width - self.positions[idx[over], 0]
-            self.velocities[idx[over], 0] *= -1
-        under = self.positions[idx, 0] < 0.0
-        if np.any(under):
-            self.positions[idx[under], 0] = -self.positions[idx[under], 0]
-            self.velocities[idx[under], 0] *= -1
-        # Reflect Y
-        over_y = self.positions[idx, 1] > self.world_height
-        if np.any(over_y):
-            self.positions[idx[over_y], 1] = 2 * self.world_height - self.positions[idx[over_y], 1]
-            self.velocities[idx[over_y], 1] *= -1
-        under_y = self.positions[idx, 1] < 0.0
-        if np.any(under_y):
-            self.positions[idx[under_y], 1] = -self.positions[idx[under_y], 1]
-            self.velocities[idx[under_y], 1] *= -1
+        if self.boundary_mode == "wrap":
+            # Toroidal wrapping: positions modulo world size; velocities unchanged
+            # X
+            w = self.world_width
+            h = self.world_height
+            # Use floor_mod that works for negative values deterministically
+            self.positions[idx, 0] = np.mod(self.positions[idx, 0], w)
+            self.positions[idx, 1] = np.mod(self.positions[idx, 1], h)
+        else:
+            # Elastic boundary reflection (default)
+            # Reflect X
+            over = self.positions[idx, 0] > self.world_width
+            if np.any(over):
+                self.positions[idx[over], 0] = 2 * self.world_width - self.positions[idx[over], 0]
+                self.velocities[idx[over], 0] *= -1
+            under = self.positions[idx, 0] < 0.0
+            if np.any(under):
+                self.positions[idx[under], 0] = -self.positions[idx[under], 0]
+                self.velocities[idx[under], 0] *= -1
+            # Reflect Y
+            over_y = self.positions[idx, 1] > self.world_height
+            if np.any(over_y):
+                self.positions[idx[over_y], 1] = 2 * self.world_height - self.positions[idx[over_y], 1]
+                self.velocities[idx[over_y], 1] *= -1
+            under_y = self.positions[idx, 1] < 0.0
+            if np.any(under_y):
+                self.positions[idx[under_y], 1] = -self.positions[idx[under_y], 1]
+                self.velocities[idx[under_y], 1] *= -1
 
     def update_energy(self, dt: float, metabolism_rate: float) -> None:
         """Decrease energy by metabolism_rate per unit time.  Dead entities are removed."""

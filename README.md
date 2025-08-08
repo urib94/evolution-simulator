@@ -23,6 +23,16 @@ This repository contains the initial scaffold for a deterministic, high‑perfor
    python -m cli.simulate --seed 1 --duration 5 --entity-count 1000 --output-dir runs/exp1
    ```
 
+   Boundary behavior and metrics can be configured:
+
+   ```sh
+   # Toroidal wrapping
+   python -m cli.simulate --output-dir runs/wrap --boundary-mode wrap
+
+   # Expose Prometheus metrics on port 9108
+   python -m cli.simulate --output-dir runs/metrics --metrics-port 9108
+   ```
+
    The simulator writes structured logs (Parquet or CSV) and a small SQLite metadata database into the specified output directory.
 
 3. **Run tests**.  The test suite uses `pytest` and `hypothesis` for unit and property tests.  Execute:

@@ -7,3 +7,4 @@ pygame>=2.1
 numba>=0.57
 pytest>=7
 hypothesis>=6
+PyYAML>=6.0

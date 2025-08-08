@@ -33,6 +33,10 @@ class SimConfig(BaseModel):
     # Reproduction settings
     reproduction_energy_threshold: float = Field(200.0, description="Energy threshold above which an entity reproduces")
     reproduction_cost_fraction: float = Field(0.5, description="Fraction of parent's energy given to offspring during reproduction")
+    # Boundary behavior: 'reflect' or 'wrap'
+    boundary_mode: str = Field("reflect", description="Boundary behavior: 'reflect' or 'wrap'")
+    # Optional Prometheus metrics port (None disables)
+    metrics_port: Optional[int] = Field(None, description="Prometheus metrics port; None disables metrics server")
 
     class Config:
         arbitrary_types_allowed = True

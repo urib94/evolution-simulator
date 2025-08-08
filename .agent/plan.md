@@ -1,3 +1,29 @@
+Milestone M2 – Physics Boundary Modes + Metrics
+
+Scope
+- Add configurable boundary behavior: reflect (default) or toroidal wrap.
+- Optional Prometheus metrics endpoint reporting alive_count, avg_energy, avg_nearest, ticks_per_sec.
+- Tests for boundary behavior determinism and correctness.
+- Minimal docs updates.
+
+Acceptance Criteria
+- New config `boundary_mode` ∈ {"reflect", "wrap"}, default "reflect".
+- With wrap mode, positions wrap across edges without velocity inversion.
+- With reflect mode, elastic reflection preserves speed, flips component sign at boundary.
+- Optional metrics server disabled by default; when enabled, metrics are exposed and updated each tick.
+- All tests pass; determinism test remains green.
+
+Tasks
+- Extend `sim.config.SimConfig` with `boundary_mode: str = "reflect"` and `metrics_port: int | None = None`.
+- Update `sim.ecs.ECS` to accept `boundary_mode` and implement wrapping path in `update_positions`.
+- Add `sim/metrics.py` with a small helper to start server and update gauges.
+- Wire metrics into `cli/simulate.py` behind config flag.
+- Tests: new `tests/test_physics.py` covering reflect vs wrap behavior.
+- Docs: update README usage to mention boundary_mode and metrics.
+
+Out of Scope (deferred)
+- Collisions and forces, vision rays, chemo diffusion, reproduction extensions.
+
 # Milestone 0 Plan
 
 ## Objective
