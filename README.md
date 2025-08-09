@@ -1,4 +1,4 @@
-# Evolution Simulator (M0)
+## Evolution Simulator
 
 This repository contains the initial scaffold for a deterministic, high‑performance 2D evolution simulator.
 
@@ -63,7 +63,7 @@ infra/          # Environment, Dockerfile and build scripts
 
 This initial commit (`M0`) implements a minimal deterministic ECS with simple movement, an energy loop and structured logging. A web-based front-end streams frames over WebSocket for visualization.
 
-## Web UI
+### Web UI (2D)
 
 Run the web server and open the browser UI:
 
@@ -72,6 +72,46 @@ python -m web.server --port 8786 --seed 7 --entity-count 600 --eco
 ```
 
 Then open `http://127.0.0.1:8786/` in your browser. The HUD shows `tick`, `alive`, `avg_grass`, and `fps`.
+
+### 3D Game Client (Three.js)
+
+Requirements:
+- Python venv `.venv313` and repo Python deps (see `infra/requirements.txt`)
+- Node.js only for headless visual tests (not required to play)
+
+Setup vendor and assets:
+
+```sh
+python tools/fetch_assets.py
+```
+
+Run server and open the 3D client:
+
+```sh
+python -m web.server --port 8000 --seed 1 --entity-count 800 --eco
+# Visit http://127.0.0.1:8000/3d
+```
+
+Controls:
+- Orbit: right‑drag / wheel zoom
+- Pan: middle‑drag
+- Adjust FOV and sensitivity in the right panel
+
+Save/Load:
+- POST `/save` stores a JSON snapshot with config/seed to `runs/gui/save.json`
+- POST `/load` returns the saved JSON. Full ECS restore is planned via binary snapshots.
+
+Headless visual test (screenshot):
+
+```sh
+python tools/test_visual.py
+```
+
+Artifacts are stored under `artifacts/`.
+
+Engine decision and assets:
+- See `docs/adr/0001-engine-selection.md`
+- See `docs/ASSETS.md`
 
 ### Painterly UI skin
 - New stylesheet `web/static/skin.css` adds ornate panels and gold-trim buttons inspired by HoMM3 while prioritizing readability.

@@ -57,16 +57,53 @@ def build_app(static_dir: Path, cfg: SimConfig, seed: int, entity_count: int) ->
     async def favicon() -> FileResponse:  # type: ignore[override]
         return FileResponse(static_dir / "index.html")
     app.mount("/static", StaticFiles(directory=str(static_dir), html=False), name="static")
+    # 3D client static mount
+    static3d_dir = static_dir.parent / "static3d"
+    if static3d_dir.exists():
+        app.mount("/static3d", StaticFiles(directory=str(static3d_dir), html=False), name="static3d")
+        @app.get("/3d")
+        async def index3d() -> FileResponse:  # type: ignore[override]
+            return FileResponse(static3d_dir / "index.html")
     # Serve generated art/sprites under /assets for the web UI
     assets_dir = (static_dir.parent.parent / "assets").resolve()
     if assets_dir.exists():
         app.mount("/assets", StaticFiles(directory=str(assets_dir), html=False), name="assets")
+    # Vendor JS modules (three.js and loaders)
+    vendor_dir = (static_dir.parent / "vendor").resolve()
+    if vendor_dir.exists():
+        app.mount("/vendor", StaticFiles(directory=str(vendor_dir), html=False), name="vendor")
     @app.get("/ws-check")
     async def ws_check() -> Dict[str, str]:  # type: ignore[override]
         return {"status": "ok", "version": app.state.version}
     @app.get("/version")
     async def version() -> Dict[str, str]:  # type: ignore[override]
         return {"version": app.state.version}
+    # Minimal save/load endpoints (demo): save current config seed/entity_count
+    save_path = (static_dir.parent.parent / "runs" / "gui" / "save.json").resolve()
+    @app.post("/save")
+    async def save_state(payload: Dict[str, Any] = Body(None)) -> Dict[str, Any]:  # type: ignore[override]
+        data: Dict[str, Any] = {
+            "version": app.state.version,
+            "cfg": app.state.cfg.dict(),
+            "seed": int(app.state.seed),
+            "entity_count": int(app.state.entity_count),
+        }
+        if payload and isinstance(payload, dict):
+            data.update({"meta": payload})
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        import json
+        with open(save_path, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        return {"ok": True, "path": str(save_path)}
+    @app.post("/load")
+    async def load_state() -> Dict[str, Any]:  # type: ignore[override]
+        import json
+        if not save_path.exists():
+            return {"ok": False, "error": "no_save"}
+        with open(save_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        # For now, just reflect current server state; full ECS restore requires binary snapshots.
+        return {"ok": True, "data": data}
     @app.post("/control")
     async def control(payload: Dict[str, Any] = Body(...)) -> Dict[str, Any]:  # type: ignore[override]
         action = str(payload.get("action", "")).lower()

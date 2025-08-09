@@ -1,0 +1,239 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Evolution Simulator 3D</title>
+    <link rel="stylesheet" href="/static/skin.css" />
+    <style>
+      html, body { margin:0; height:100%; overflow:hidden; }
+      #hud { position: fixed; top: 12px; left: 12px; z-index: 10; }
+      #panel { position: fixed; top: 12px; right: 12px; width: 320px; z-index: 10; }
+      #canvas3d { width: 100vw; height: 100vh; display: block; background: #0b0f14; }
+      #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.6); color: #ddd; font-family: system-ui; z-index: 20; }
+      .slider { width: 160px; }
+    </style>
+  </head>
+  <body>
+    <div id="hud" class="ui-window">
+      <span class="pill" id="tick">tick: 0</span>
+      <span class="pill" id="alive">alive: 0</span>
+      <span class="pill" id="fps">fps: 0</span>
+      <span class="pill" id="ver">ver: -</span>
+      <span class="pill" id="state">state: playing</span>
+      <span class="pill" id="sel">sel: -</span>
+    </div>
+    <div id="panel" class="ui-window">
+      <h3 class="ui-title">Controls</h3>
+      <div style="display:grid;grid-template-columns: auto 1fr; gap:6px 12px; align-items:center; font-size:13px">
+        <div>FOV</div><input id="fov" class="slider" type="range" min="40" max="90" value="60" />
+        <div>Speed</div><input id="speed" class="slider" type="range" min="0.5" max="2.0" step="0.05" value="1.0" />
+        <div>Sensitivity</div><input id="sens" class="slider" type="range" min="0.2" max="2.0" step="0.05" value="1.0" />
+      </div>
+    </div>
+    <div id="loading">Loading assets…</div>
+    <canvas id="canvas3d"></canvas>
+    <script type="module">
+      import * as THREE from '/vendor/three/build/three.module.js';
+      import { OrbitControls } from '/vendor/three/examples/jsm/controls/OrbitControls.js';
+      import { GLTFLoader } from '/vendor/three/examples/jsm/loaders/GLTFLoader.js';
+      import { RGBELoader } from '/vendor/three/examples/jsm/loaders/RGBELoader.js';
+
+      const canvas = document.getElementById('canvas3d');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b0f14);
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 2000);
+      camera.position.set(40, 35, 40);
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.enablePan = true;
+      controls.target.set(50, 0, 50);
+
+      // Lights
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+      dirLight.position.set(30, 60, 10);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.set(2048, 2048);
+      scene.add(dirLight);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.25));
+
+      // Environment HDR (optional with graceful fallback)
+      const hdrPath = '/assets/3d/hdr/kiara_1_dawn_4k.hdr';
+      try {
+        new RGBELoader().load(hdrPath, (tex) => {
+          tex.mapping = THREE.EquirectangularReflectionMapping;
+          scene.environment = tex;
+        }, undefined, (e) => {
+          console.warn('HDRI missing; continuing without environment.', e);
+        });
+      } catch (e) { console.warn('HDRI loader error', e); }
+
+      // Ground plane with texture tiling
+      const gsize = { w: 100, h: 100 };
+      const gt_loader = new THREE.TextureLoader();
+      let groundMat;
+      try {
+        const texColor = gt_loader.load('/assets/3d/textures/ground062/Ground062_1K-JPG_Color.jpg', undefined, undefined, ()=>{});
+        const texRough = gt_loader.load('/assets/3d/textures/ground062/Ground062_1K-JPG_Roughness.jpg', undefined, undefined, ()=>{});
+        const texNormal = gt_loader.load('/assets/3d/textures/ground062/Ground062_1K-JPG_NormalDX.jpg', undefined, undefined, ()=>{});
+        [texColor, texRough, texNormal].forEach(t => { if (!t) return; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(20, 20); t.colorSpace = THREE.SRGBColorSpace; });
+        groundMat = new THREE.MeshStandardMaterial({ color: 0x3a4a35, map: texColor, roughnessMap: texRough, normalMap: texNormal });
+      } catch (e) {
+        console.warn('Ground textures missing; using flat color material.');
+        groundMat = new THREE.MeshStandardMaterial({ color: 0x2a3a2a, roughness: 1.0, metalness: 0.0 });
+      }
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(gsize.w, gsize.h, 1, 1), groundMat);
+      ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+
+      // Creature instancing
+      const creatureGeo = new THREE.CapsuleGeometry(0.25, 0.6, 1, 8);
+      const creatureMatHerb = new THREE.MeshStandardMaterial({ color: 0x5fb067, metalness: 0.0, roughness: 0.9 });
+      const creatureMatPred = new THREE.MeshStandardMaterial({ color: 0xe39d3a, metalness: 0.0, roughness: 0.85 });
+      let herbInst = new THREE.InstancedMesh(creatureGeo, creatureMatHerb, 1);
+      let predInst = new THREE.InstancedMesh(creatureGeo, creatureMatPred, 1);
+      herbInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      predInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      herbInst.castShadow = predInst.castShadow = true;
+      scene.add(herbInst); scene.add(predInst);
+
+      const tmpObj = new THREE.Object3D();
+
+      function ensureCapacity(mesh, count) {
+        if (mesh.count >= count) return mesh;
+        const nm = new THREE.InstancedMesh(mesh.geometry, mesh.material, count);
+        nm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        nm.castShadow = mesh.castShadow; nm.receiveShadow = mesh.receiveShadow;
+        scene.remove(mesh); scene.add(nm);
+        return nm;
+      }
+
+      // HUD bindings
+      const tickEl = document.getElementById('tick');
+      const aliveEl = document.getElementById('alive');
+      const fpsEl = document.getElementById('fps');
+      const verEl = document.getElementById('ver');
+      const stateEl = document.getElementById('state');
+      const fovEl = document.getElementById('fov');
+      const speedEl = document.getElementById('speed');
+      const sensEl = document.getElementById('sens');
+      fovEl.addEventListener('input', ()=>{ camera.fov = Number(fovEl.value); camera.updateProjectionMatrix(); });
+      sensEl.addEventListener('input', ()=>{ const s = Number(sensEl.value); controls.rotateSpeed = 1.0 * s; controls.panSpeed = 1.0 * s; });
+
+      // Resize
+      window.addEventListener('resize', () => {
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix();
+      });
+
+      // Websocket stream
+      let lastTime = performance.now();
+      let wsRef = null;
+      let pausedState = false;
+      function connect() {
+        const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
+        const ws = new WebSocket(`${wsProto}://${location.host}/ws`);
+        wsRef = ws;
+        ws.onopen = () => { document.getElementById('loading').style.display = 'none'; };
+        ws.onmessage = (ev) => {
+          const f = JSON.parse(ev.data);
+          if (f.version) verEl.textContent = `ver: ${f.version}`;
+          tickEl.textContent = `tick: ${f.tick}`; aliveEl.textContent = `alive: ${f.alive}`;
+          pausedState = !!f.paused;
+          stateEl.textContent = `state: ${pausedState ? 'paused' : 'playing'}`;
+          // Update instanced meshes
+          const positions = f.positions; const species = f.species; const heading = f.heading || []; const sizes = f.sizes || [];
+          let hc = 0, pc = 0;
+          for (let i = 0; i < species.length; i++) { if (species[i] === 1) pc++; else hc++; }
+          herbInst = ensureCapacity(herbInst, Math.max(1, hc));
+          predInst = ensureCapacity(predInst, Math.max(1, pc));
+          let hi = 0, pi = 0;
+          for (let i = 0; i < species.length; i++) {
+            const s = species[i]; const p = positions[i];
+            const h = (heading && heading[i]) ? heading[i] : 0;
+            const size = (sizes && sizes[i]) ? sizes[i] : 1.0;
+            const r = size * 0.6; const y = r;
+            tmpObj.position.set(p[0], y, p[1]);
+            tmpObj.rotation.set(0, -h, 0);
+            tmpObj.scale.setScalar(Math.max(0.3, size * 0.7));
+            tmpObj.updateMatrix();
+            if (s === 1) { predInst.setMatrixAt(pi++, tmpObj.matrix); }
+            else { herbInst.setMatrixAt(hi++, tmpObj.matrix); }
+          }
+          herbInst.count = Math.max(1, hc); herbInst.instanceMatrix.needsUpdate = true;
+          predInst.count = Math.max(1, pc); predInst.instanceMatrix.needsUpdate = true;
+        };
+        ws.onclose = () => setTimeout(connect, 1000);
+      }
+      connect();
+
+      // Pause/play with Space
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          if (wsRef && wsRef.readyState === WebSocket.OPEN) wsRef.send('toggle');
+          e.preventDefault();
+        }
+      });
+
+      // Selection and follow
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+      let selected = { kind: 'herb', index: -1 };
+      let follow = false;
+      function updateSelectionLabel() {
+        const selEl = document.getElementById('sel');
+        if (!selEl) return;
+        if (selected.index < 0) selEl.textContent = 'sel: -';
+        else selEl.textContent = `sel: ${selected.kind}#${selected.index}`;
+      }
+      updateSelectionLabel();
+      window.addEventListener('click', (e) => {
+        mouse.x = (e.clientX / renderer.domElement.clientWidth) * 2 - 1;
+        mouse.y = -(e.clientY / renderer.domElement.clientHeight) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = [];
+        herbInst.raycast(raycaster, hits);
+        predInst.raycast(raycaster, hits);
+        if (hits.length > 0) {
+          const h = hits[0];
+          const kind = (h.object === predInst) ? 'pred' : 'herb';
+          selected = { kind, index: h.instanceId ?? -1 };
+          follow = true;
+          updateSelectionLabel();
+        }
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.key.toLowerCase() === 'f') { follow = !follow; }
+        if (e.key.toLowerCase() === 'g') { selected.index = -1; follow = false; updateSelectionLabel(); }
+      });
+
+      // Render loop
+      function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        // Follow selection by moving the orbit target
+        if (follow && selected.index >= 0) {
+          const mat = new THREE.Matrix4();
+          const obj = selected.kind === 'pred' ? predInst : herbInst;
+          if (selected.index < obj.count) {
+            obj.getMatrixAt(selected.index, mat);
+            const pos = new THREE.Vector3().setFromMatrixPosition(mat);
+            controls.target.lerp(pos, 0.2);
+          }
+        }
+        renderer.render(scene, camera);
+        const now = performance.now(); const dt = (now - lastTime) / 1000; lastTime = now;
+        if (dt > 0) fpsEl.textContent = `fps: ${(1/dt).toFixed(1)}`;
+      }
+      animate();
+    </script>
+  </body>
+</html>
+
+
