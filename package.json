@@ -1,4 +1,8 @@
 {
+  "scripts": {
+    "start:web": "python -m web.server --port 8786 --seed 7 --entity-count 600 --eco",
+    "assets:creatures": "python tools/generate_creatures.py --out assets/creatures"
+  },
   "dependencies": {
     "@fortawesome/fontawesome-free": "6.7.2",
     "@fortawesome/fontawesome-svg-core": "6.7.2",

@@ -76,3 +76,13 @@ Then open `http://127.0.0.1:8786/` in your browser. The HUD shows `tick`, `alive
 ### Painterly UI skin
 - New stylesheet `web/static/skin.css` adds ornate panels and gold-trim buttons inspired by HoMM3 while prioritizing readability.
 - `web/static/index.html` references this skin and keeps structure compatible with existing code.
+
+## Asset pipeline (creatures)
+
+Generate painterly spiders and insectoids with spritesheets and JSON metadata:
+
+```sh
+npm run assets:creatures
+```
+
+Outputs under `assets/creatures/<family>/<tier>/<variant>/...` with 1×/2× exported sheets and individual frames named `action_dir_frame.png`.
