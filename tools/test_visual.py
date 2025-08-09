@@ -25,32 +25,26 @@ async def run_web_server() -> subprocess.Popen:
 
 
 async def playwright_screenshot(url: str, out_png: Path) -> int:
-    # Lazy install if playwright missing
+    """Take a screenshot using Python Playwright; install on demand."""
     try:
-        r = subprocess.run(["npx", "playwright", "--version"], capture_output=True, text=True)
-        if r.returncode != 0:
-            raise RuntimeError()
+        import playwright  # type: ignore
+        from playwright.async_api import async_playwright  # type: ignore
     except Exception:
-        subprocess.check_call(["npm", "init", "-y"], cwd=str(ROOT))
-        subprocess.check_call(["npm", "install", "-D", "@playwright/test@1.48.2"], cwd=str(ROOT))
-        subprocess.check_call(["npx", "playwright", "install", "--with-deps", "chromium"], cwd=str(ROOT))
-    script = f"""
-      const {{ test, expect, chromium }} = require('@playwright/test');
-      (async () => {{
-        const browser = await chromium.launch({{ headless: true }});
-        const ctx = await browser.newContext();
-        const page = await ctx.newPage();
-        await page.goto('{url}');
-        await page.waitForSelector('#hud');
-        await page.screenshot({{ path: '{str(out_png).replace('\\','/')}', fullPage: false }});
-        await browser.close();
-      }})().catch(e => {{ console.error(e); process.exit(1); }});
-    """
-    tmp = ROOT / "artifacts"
-    tmp.mkdir(parents=True, exist_ok=True)
-    jspath = tmp / "shot.js"
-    jspath.write_text(script, encoding="utf-8")
-    return subprocess.call(["node", str(jspath)], cwd=str(ROOT))
+        # Install python playwright and chromium
+        subprocess.check_call([sys.executable, "-m", "pip", "install", "playwright==1.48.0"], cwd=str(ROOT))
+        subprocess.check_call([sys.executable, "-m", "playwright", "install", "chromium"], cwd=str(ROOT))
+        from playwright.async_api import async_playwright  # type: ignore
+
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(headless=True)
+        ctx = await browser.new_context()
+        page = await ctx.new_page()
+        await page.goto(url)
+        await page.wait_for_selector('#hud')
+        out_png.parent.mkdir(parents=True, exist_ok=True)
+        await page.screenshot(path=str(out_png))
+        await browser.close()
+    return 0
 
 
 async def main() -> int:

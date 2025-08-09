@@ -49,6 +49,7 @@ def build_app(static_dir: Path, cfg: SimConfig, seed: int, entity_count: int) ->
     app.state.entity_count = entity_count
     app.state.paused = False
     app.state.version = SERVER_VERSION
+    app.state.speed_scale = 1.0  # speed multiplier for simulation pacing (UI control)
     # Serve index explicitly to avoid overshadowing other routes like /ws
     @app.get("/")
     async def index() -> FileResponse:  # type: ignore[override]
@@ -113,7 +114,17 @@ def build_app(static_dir: Path, cfg: SimConfig, seed: int, entity_count: int) ->
             app.state.paused = False
         elif action == "toggle":
             app.state.paused = not app.state.paused
-        return {"paused": bool(app.state.paused), "version": app.state.version}
+        elif action == "speed":
+            try:
+                value = float(payload.get("value", 1.0))
+                app.state.speed_scale = max(0.25, min(4.0, value))
+            except Exception:
+                pass
+        return {
+            "paused": bool(app.state.paused),
+            "version": app.state.version,
+            "speed_scale": float(getattr(app.state, "speed_scale", 1.0)),
+        }
     @app.get("/routes")
     async def list_routes() -> Dict[str, Any]:  # type: ignore[override]
         out = []
@@ -232,7 +243,7 @@ async def simulation_stream(
     # Stream frames
     tick = 0
     target_fps = min(30, int(1.0 / cfg.dt))
-    delay = 1.0 / max(1, target_fps)
+    base_delay = 1.0 / max(1, target_fps)
     await websocket.accept()
     try:
         while True:
@@ -247,6 +258,12 @@ async def simulation_stream(
                         app_state.paused = False
                     elif m == "toggle":
                         app_state.paused = not getattr(app_state, "paused", False)
+                    elif m.startswith("speed:"):
+                        try:
+                            val = float(m.split(":", 1)[1])
+                            app_state.speed_scale = max(0.25, min(4.0, val))
+                        except Exception:
+                            pass
                 except Exception:
                     pass
             # Simple behavior steering before physics integration
@@ -410,7 +427,10 @@ async def simulation_stream(
             await websocket.send_json(frame)
             if not getattr(app_state, "paused", False):
                 tick += 1
-            await asyncio.sleep(delay)
+            # Apply speed scale to pacing
+            speed_scale = float(getattr(app_state, "speed_scale", 1.0))
+            eff_delay = base_delay / max(0.25, min(4.0, speed_scale))
+            await asyncio.sleep(eff_delay)
     except WebSocketDisconnect:
         return
 
