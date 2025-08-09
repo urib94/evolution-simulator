@@ -1,0 +1,54 @@
+{
+  "meta": {
+    "scale": 1,
+    "tile": 128,
+    "pivot": [
+      64,
+      64
+    ]
+  },
+  "frames": [
+    {
+      "filename": "idle_00",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 128
+      },
+      "duration": 125,
+      "anchor": [
+        64,
+        64
+      ]
+    },
+    {
+      "filename": "idle_01",
+      "frame": {
+        "x": 128,
+        "y": 0,
+        "w": 128,
+        "h": 128
+      },
+      "duration": 125,
+      "anchor": [
+        64,
+        64
+      ]
+    },
+    {
+      "filename": "idle_02",
+      "frame": {
+        "x": 256,
+        "y": 0,
+        "w": 128,
+        "h": 128
+      },
+      "duration": 125,
+      "anchor": [
+        64,
+        64
+      ]
+    }
+  ]
+}

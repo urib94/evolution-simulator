@@ -1,0 +1,124 @@
+{
+  "meta": {
+    "scale": 2,
+    "tile": 256,
+    "pivot": [
+      128,
+      128
+    ]
+  },
+  "frames": [
+    {
+      "filename": "death_00",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "death_01",
+      "frame": {
+        "x": 256,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "death_02",
+      "frame": {
+        "x": 512,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "death_03",
+      "frame": {
+        "x": 768,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "death_04",
+      "frame": {
+        "x": 1024,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "death_05",
+      "frame": {
+        "x": 1280,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "death_06",
+      "frame": {
+        "x": 1536,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "death_07",
+      "frame": {
+        "x": 1792,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    }
+  ]
+}

@@ -1,1 +1,1 @@
-"""Placeholder for visualisation modules.  Not implemented in M0."""
+"""Visualization package (deprecated). Web UI is the primary interface now."""

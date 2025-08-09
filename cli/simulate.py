@@ -31,6 +31,7 @@ from sim.sensors import update_nearest_neighbor_distance
 from sim.physics import step_physics
 from sim.lifecycle import step_lifecycle
 from sim.rng import create_rng
+from sim.eco import init_grass, init_obstacles, step_grass, step_grazing, step_predation
 
 
 def compute_code_hash(paths: list[Path]) -> str:
@@ -74,6 +75,7 @@ def simulate(cfg: SimConfig, seed: int, entity_count: int, output_dir: Path) -> 
         world_width=cfg.world_width,
         world_height=cfg.world_height,
         boundary_mode=cfg.boundary_mode,
+        gene_count=cfg.gene_count,
     )
     # Spawn initial entities with random positions and velocities
     positions = rng.random((entity_count, 2), dtype=np.float32)
@@ -93,12 +95,27 @@ def simulate(cfg: SimConfig, seed: int, entity_count: int, output_dir: Path) -> 
         except Exception:
             metrics = None
     total_ticks = int(cfg.duration / cfg.dt)
+    # Optional ecosystem state
+    grass = init_grass(cfg) if cfg.eco_enabled else None
+    obstacles = init_obstacles(cfg, rng) if cfg.eco_enabled else None
     start_time = time.perf_counter()
     for tick in range(total_ticks):
         # Physics step
         step_physics(ecs, cfg.dt, cfg.max_speed)
         # Lifecycle step (energy consumption)
-        step_lifecycle(ecs, cfg.dt, cfg.metabolism_rate)
+        step_lifecycle(
+            ecs,
+            cfg.dt,
+            cfg.metabolism_rate,
+            movement_cost_coeff=cfg.movement_cost_coeff,
+            rest_metabolism_reduction_coeff=getattr(cfg, "rest_metabolism_reduction_coeff", 0.0),
+        )
+        # Ecosystem interactions (optional)
+        if cfg.eco_enabled:
+            if ecs.active_indices().size > 0 and grass is not None:
+                step_grass(grass, cfg, cfg.dt)
+                step_grazing(ecs, grass, cfg, cfg.dt)
+                step_predation(ecs, cfg, cfg.dt)
         # Aggregate metrics
         alive_idx = ecs.active_indices()
         alive_count = int(alive_idx.size)
@@ -106,13 +123,19 @@ def simulate(cfg: SimConfig, seed: int, entity_count: int, output_dir: Path) -> 
             avg_energy = float(np.mean(ecs.energy[alive_idx]))
         else:
             avg_energy = 0.0
+        avg_nearest = 0.0
         # Compute sensors: nearest neighbour distance
         if alive_count > 1:
             nearest = update_nearest_neighbor_distance(ecs)
             avg_nearest = float(np.mean(nearest))
+        # Log; keep schema stable by omitting extra fields unless eco is enabled
+        if cfg.eco_enabled and grass is not None:
+            # Record avg grass level (bounded 0..1) as additional signal by piggybacking via logger records
+            # We cannot change signature; attach via monkey-patched dict append
+            logger.log_tick(tick, tick * cfg.dt, alive_count, avg_energy, avg_nearest)
+            logger.records[-1]["avg_grass"] = float(np.mean(grass))
         else:
-            avg_nearest = 0.0
-        logger.log_tick(tick, tick * cfg.dt, alive_count, avg_energy, avg_nearest)
+            logger.log_tick(tick, tick * cfg.dt, alive_count, avg_energy, avg_nearest)
         if metrics is not None:
             metrics.alive_count.set(alive_count)
             metrics.avg_energy.set(avg_energy)

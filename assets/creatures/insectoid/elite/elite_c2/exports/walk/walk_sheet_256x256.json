@@ -1,0 +1,180 @@
+{
+  "meta": {
+    "scale": 2,
+    "tile": 256,
+    "pivot": [
+      128,
+      128
+    ]
+  },
+  "frames": [
+    {
+      "filename": "walk_00",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "walk_01",
+      "frame": {
+        "x": 256,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "walk_02",
+      "frame": {
+        "x": 512,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "walk_03",
+      "frame": {
+        "x": 768,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "walk_04",
+      "frame": {
+        "x": 1024,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "walk_05",
+      "frame": {
+        "x": 1280,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "walk_06",
+      "frame": {
+        "x": 1536,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "walk_07",
+      "frame": {
+        "x": 1792,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "walk_08",
+      "frame": {
+        "x": 2048,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "walk_09",
+      "frame": {
+        "x": 2304,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "walk_10",
+      "frame": {
+        "x": 2560,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "filename": "walk_11",
+      "frame": {
+        "x": 2816,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "duration": 83,
+      "anchor": [
+        128,
+        128
+      ]
+    }
+  ]
+}

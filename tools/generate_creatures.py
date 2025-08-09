@@ -262,7 +262,11 @@ def export_creature_family(out_root: Path, family: str, palettes: List[Palette])
             # Grayscale cooldown variants
             for sz, im in ((64, icon64), (96, icon96)):
                 r, g, b, a = im.split()
-                gray = r.point(lambda x: x * 0.3) + g.point(lambda x: x * 0.59) + b.point(lambda x: x * 0.11)  # type: ignore
+                # Weighted grayscale via per-channel conversion then merge
+                gray_r = r.point(lambda x: int(0.3 * x))
+                gray_g = g.point(lambda x: int(0.59 * x))
+                gray_b = b.point(lambda x: int(0.11 * x))
+                gray = Image.merge("RGB", (gray_r, gray_g, gray_b)).convert("L")
                 cool = Image.merge("RGBA", (gray, gray, gray, a))
                 cool.save(icon_dir / f"icon_{sz}_cooldown.png")
 

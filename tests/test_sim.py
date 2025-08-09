@@ -65,6 +65,38 @@ class TestSimulation(unittest.TestCase):
             self.assertTrue(np.isfinite(m1["avg_energy"]).all())
             self.assertTrue((m1["avg_energy"] >= 0.0).all())
 
+    def test_eco_enabled_determinism_basic(self) -> None:
+        """With eco enabled, ensure determinism across runs and plausible signals."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir)
+            cfg = SimConfig(
+                duration=0.5,
+                dt=1.0 / 10.0,
+                initial_entities=40,
+                metabolism_rate=0.3,
+                max_speed=2.0,
+                initial_energy=8.0,
+                eco_enabled=True,
+            )
+            out1 = base / "run1"
+            try:
+                cfg1 = cfg.model_copy()  # type: ignore[attr-defined]
+            except AttributeError:
+                cfg1 = cfg.copy()
+            simulate(cfg1, seed=123, entity_count=cfg.initial_entities, output_dir=out1)
+            out2 = base / "run2"
+            try:
+                cfg2 = cfg.model_copy()  # type: ignore[attr-defined]
+            except AttributeError:
+                cfg2 = cfg.copy()
+            simulate(cfg2, seed=123, entity_count=cfg.initial_entities, output_dir=out2)
+            m1 = load_metrics(out1)
+            m2 = load_metrics(out2)
+            pd.testing.assert_frame_equal(m1.reset_index(drop=True), m2.reset_index(drop=True))
+            # If avg_grass present, ensure within [0,1]
+            if "avg_grass" in m1.columns:
+                self.assertTrue(((m1["avg_grass"] >= 0.0) & (m1["avg_grass"] <= 1.0)).all())
+
 
 if __name__ == "__main__":
     unittest.main()
