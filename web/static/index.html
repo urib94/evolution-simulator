@@ -30,6 +30,15 @@
     <div id="panel" class="ui-window">
       <h3 class="ui-title">Species & Traits</h3>
       <div id="species-list"></div>
+      <h3 class="ui-title" style="margin-top:10px">Overlays</h3>
+      <div style="display:grid;grid-template-columns: 1fr 1fr; gap:6px 12px; font-size:13px">
+        <label><input type="checkbox" id="ov-vision"> Vision</label>
+        <label><input type="checkbox" id="ov-head"> Heading</label>
+        <label><input type="checkbox" id="ov-morph" checked> Morphology</label>
+        <label><input type="checkbox" id="ov-grass" checked> Grass</label>
+        <label><input type="checkbox" id="ov-obst" checked> Obstacles</label>
+        <label><input type="checkbox" id="ov-terrain"> Terrain</label>
+      </div>
     </div>
     <canvas id="canvas"></canvas>
     <div id="controls"><button id="btn-toggle" class="btn">Pause</button></div>
@@ -61,18 +70,26 @@
       }
 
       let lastTime = performance.now();
+      let overlay = { vision:false, heading:false, morph:true, grass:true, obst:true, terrain:false };
+      // Bind overlay switches
+      const bind = (id, key) => { const el = document.getElementById(id); if (!el) return; el.addEventListener('change', ()=>{ overlay[key] = !!el.checked; }); overlay[key] = el.checked; };
+      bind('ov-vision','vision'); bind('ov-head','heading'); bind('ov-morph','morph'); bind('ov-grass','grass'); bind('ov-obst','obst'); bind('ov-terrain','terrain');
+
       function drawFrame(frame) {
         const { width, height, positions, species, energies, grass_grid, obstacles, terrain_speed, terrain_vision } = frame;
         const scaleX = canvas.width / width;
         const scaleY = canvas.height / height;
-        const scale = Math.min(scaleX, scaleY);
+        let scale = Math.min(scaleX, scaleY);
+        if (frame.ui_hints && typeof frame.ui_hints.map_scale === 'number') {
+          scale = Math.min(scale * Math.max(0.8, Math.min(1.5, frame.ui_hints.map_scale)), Math.min(scaleX, scaleY));
+        }
         const offsetX = (canvas.width - width * scale) * 0.5;
         const offsetY = (canvas.height - height * scale) * 0.5;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.strokeStyle = '#5a5f6a';
         ctx.strokeRect(offsetX, offsetY, width * scale, height * scale);
         // Draw terrain speed as subtle tint
-        if (Array.isArray(terrain_speed) && terrain_speed.length > 0) {
+        if (overlay.terrain && Array.isArray(terrain_speed) && terrain_speed.length > 0) {
           const tsz = terrain_speed.length;
           const cellW = (width * scale) / tsz;
           const cellH = (height * scale) / tsz;
@@ -88,7 +105,7 @@
           }
         }
         // Draw grass grid
-        if (Array.isArray(grass_grid) && grass_grid.length > 0) {
+        if (overlay.grass && Array.isArray(grass_grid) && grass_grid.length > 0) {
           const gsz = grass_grid.length;
           const cellW = (width * scale) / gsz;
           const cellH = (height * scale) / gsz;
@@ -134,7 +151,7 @@
           }
         }
         // Draw obstacles
-        if (Array.isArray(obstacles) && obstacles.length > 0) {
+        if (overlay.obst && Array.isArray(obstacles) && obstacles.length > 0) {
           const osz = obstacles.length;
           const cellW = (width * scale) / osz;
           const cellH = (height * scale) / osz;
@@ -152,7 +169,7 @@
         const sizes = Array.isArray(frame.sizes) ? frame.sizes : null;
         const camo = Array.isArray(frame.camouflage) ? frame.camouflage : null;
         const vision = Array.isArray(frame.vision) ? frame.vision : null;
-        const heading = Array.isArray(frame.heading) ? frame.heading : null;
+          const heading = Array.isArray(frame.heading) ? frame.heading : null;
         const bodyLen = Array.isArray(frame.body_length) ? frame.body_length : null;
         const bodyWid = Array.isArray(frame.body_width) ? frame.body_width : null;
         for (let i = 0; i < n; i++) {
@@ -169,7 +186,7 @@
           const hl = heading ? heading[i] : 0;
           const bl = (bodyLen ? bodyLen[i] : 1.0) * rad * 1.2; // body length pixels
           const bw = (bodyWid ? bodyWid[i] : 0.6) * rad * 1.0; // body width pixels
-          // Draw body as oriented capsule (ellipse)
+           // Draw body as oriented capsule (ellipse)
           ctx.save();
           ctx.translate(x, y);
           ctx.rotate(hl);
@@ -182,8 +199,13 @@
           ctx.beginPath();
           ctx.arc(bl * 0.35, 0, Math.max(1.0, rad * 0.45), 0, Math.PI * 2);
           ctx.fill();
-          // Line of sight
-          if (vision) {
+           // Heading arrow
+           if (overlay.heading) {
+             ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.2;
+             ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(bl * 0.55, 0); ctx.stroke();
+           }
+           // Line of sight
+           if (overlay.vision && vision) {
             ctx.strokeStyle = 'rgba(255,255,255,0.18)';
             ctx.lineWidth = 1;
             ctx.beginPath();
@@ -200,7 +222,7 @@
             ctx.stroke();
           }
           // Draw vision radius as faint circle (optional)
-          if (vision) {
+          if (overlay.vision && vision) {
             const vr = vision[i] * scale;
             ctx.strokeStyle = 'rgba(90,95,106,0.15)';
             ctx.lineWidth = 1;
@@ -247,6 +269,12 @@
         ws.onmessage = (ev) => {
           const frame = JSON.parse(ev.data);
           drawFrame(frame);
+          // Apply panel width hint
+          if (frame.ui_hints && typeof frame.ui_hints.panel_width_frac === 'number') {
+            const frac = Math.max(0.18, Math.min(0.4, frame.ui_hints.panel_width_frac));
+            const panel = document.getElementById('panel');
+            panel.style.width = Math.round(window.innerWidth * frac) + 'px';
+          }
           tickEl.textContent = `tick: ${frame.tick}`;
           aliveEl.textContent = `alive: ${frame.alive}`;
           grassEl.textContent = `avg_grass: ${frame.avg_grass !== undefined ? frame.avg_grass.toFixed(3) : '-'}`;
