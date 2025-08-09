@@ -35,6 +35,8 @@ This repository contains the initial scaffold for a deterministic, high‑perfor
 
    The simulator writes structured logs (Parquet or CSV) and a small SQLite metadata database into the specified output directory.
 
+    To enable ecosystem interactions (grass, grazing, predation) in headless mode, set `eco_enabled: true` in a YAML config and pass it via `--config`. This adds an `avg_grass` column to metrics while preserving determinism and keeping the default off.
+
 3. **Run tests**.  The test suite uses `pytest` and `hypothesis` for unit and property tests.  Execute:
 
    ```sh
@@ -48,7 +50,7 @@ This repository contains the initial scaffold for a deterministic, high‑perfor
 ```
 sim/            # Core simulation modules (ECS, world, physics, genetics, etc.)
 ai/             # Behaviour trees, neural policies and optional LLM planner (stubbed in M0)
-viz/            # Minimal 2D viewer (not implemented in M0)
+ web/            # Web front-end (FastAPI + WebSocket + Canvas UI)
 cli/            # Command‑line interfaces: simulate, replay, benchmark
 tests/          # Unit and property tests
 experiments/    # Example YAML configurations
@@ -59,4 +61,18 @@ infra/          # Environment, Dockerfile and build scripts
 
 ## Roadmap
 
-This initial commit (`M0`) implements a minimal deterministic ECS with simple movement, an energy loop and structured logging.  Subsequent milestones will introduce sensors, reproduction, predation, AI policies, more sophisticated logging and benchmarking infrastructure.
+This initial commit (`M0`) implements a minimal deterministic ECS with simple movement, an energy loop and structured logging. A web-based front-end streams frames over WebSocket for visualization.
+
+## Web UI
+
+Run the web server and open the browser UI:
+
+```sh
+python -m web.server --port 8786 --seed 7 --entity-count 600 --eco
+```
+
+Then open `http://127.0.0.1:8786/` in your browser. The HUD shows `tick`, `alive`, `avg_grass`, and `fps`.
+
+### Painterly UI skin
+- New stylesheet `web/static/skin.css` adds ornate panels and gold-trim buttons inspired by HoMM3 while prioritizing readability.
+- `web/static/index.html` references this skin and keeps structure compatible with existing code.
