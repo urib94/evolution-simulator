@@ -166,6 +166,8 @@
           }
         }
         const n = positions.length;
+        // Optional: draw sprite icons instead of geometry if available (demo uses generated icons)
+        const useSprites = false; // set true when integrating per-species sprite atlas
         const sizes = Array.isArray(frame.sizes) ? frame.sizes : null;
         const camo = Array.isArray(frame.camouflage) ? frame.camouflage : null;
         const vision = Array.isArray(frame.vision) ? frame.vision : null;
@@ -186,6 +188,13 @@
           const hl = heading ? heading[i] : 0;
           const bl = (bodyLen ? bodyLen[i] : 1.0) * rad * 1.2; // body length pixels
           const bw = (bodyWid ? bodyWid[i] : 0.6) * rad * 1.0; // body width pixels
+           if (useSprites) {
+             // Placeholder sprite draw: small colored circle until full sprite system is wired
+             ctx.save(); ctx.translate(x,y); ctx.rotate(hl);
+             const spr = new Path2D(); spr.arc(0,0,Math.max(2,rad),0,Math.PI*2);
+             ctx.fillStyle = `rgba(${r},${g},${b},${alpha.toFixed(2)})`; ctx.fill(spr); ctx.restore();
+             continue;
+           }
            // Draw body as oriented capsule (ellipse)
           ctx.save();
           ctx.translate(x, y);
@@ -343,6 +352,9 @@
       }
       const _oldDrawFrame = drawFrame;
       drawFrame = function(frame) { _oldDrawFrame(frame); drawMinimap(frame); }
+
+      // TODO: Sprite atlas loader (future):
+      // const spriteAtlas = await fetch('/assets/creatures/spider/small/small_c1/exports/walk/walk_sheet_128x128.png');
     </script>
   </body>
   </html>

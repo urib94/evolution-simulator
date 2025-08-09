@@ -57,6 +57,10 @@ def build_app(static_dir: Path, cfg: SimConfig, seed: int, entity_count: int) ->
     async def favicon() -> FileResponse:  # type: ignore[override]
         return FileResponse(static_dir / "index.html")
     app.mount("/static", StaticFiles(directory=str(static_dir), html=False), name="static")
+    # Serve generated art/sprites under /assets for the web UI
+    assets_dir = (static_dir.parent.parent / "assets").resolve()
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir), html=False), name="assets")
     @app.get("/ws-check")
     async def ws_check() -> Dict[str, str]:  # type: ignore[override]
         return {"status": "ok", "version": app.state.version}
