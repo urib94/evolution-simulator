@@ -21,6 +21,7 @@
       <span class="pill" id="fps">fps: 0</span>
       <span class="pill" id="ver">ver: -</span>
       <span class="pill" id="state">state: playing</span>
+      <span class="pill" id="conn">ws: -</span>
       <span class="pill" id="sel">sel: -</span>
     </div>
     <div id="panel" class="ui-window">
@@ -120,9 +121,11 @@
       const fpsEl = document.getElementById('fps');
       const verEl = document.getElementById('ver');
       const stateEl = document.getElementById('state');
+      const connEl = document.getElementById('conn');
       const fovEl = document.getElementById('fov');
       const speedEl = document.getElementById('speed');
       const sensEl = document.getElementById('sens');
+      function setLoading(v) { const el = document.getElementById('loading'); if (el) el.style.display = v ? 'flex' : 'none'; }
       fovEl.addEventListener('input', ()=>{ camera.fov = Number(fovEl.value); camera.updateProjectionMatrix(); });
       sensEl.addEventListener('input', ()=>{ const s = Number(sensEl.value); controls.rotateSpeed = 1.0 * s; controls.panSpeed = 1.0 * s; });
 
@@ -140,7 +143,7 @@
         const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
         const ws = new WebSocket(`${wsProto}://${location.host}/ws`);
         wsRef = ws;
-        ws.onopen = () => { document.getElementById('loading').style.display = 'none'; };
+        ws.onopen = () => { connEl.textContent = 'ws: connected'; setLoading(false); };
         ws.onmessage = (ev) => {
           const f = JSON.parse(ev.data);
           if (f.version) verEl.textContent = `ver: ${f.version}`;
@@ -169,9 +172,12 @@
           herbInst.count = Math.max(1, hc); herbInst.instanceMatrix.needsUpdate = true;
           predInst.count = Math.max(1, pc); predInst.instanceMatrix.needsUpdate = true;
         };
-        ws.onclose = () => setTimeout(connect, 1000);
+        ws.onerror = () => { connEl.textContent = 'ws: error'; };
+        ws.onclose = () => { connEl.textContent = 'ws: reconnecting'; setTimeout(connect, 1000); };
       }
       connect();
+      // Fallback: if ws doesn't connect, hide loader after first render
+      setTimeout(() => { if (!wsRef || wsRef.readyState !== WebSocket.OPEN) setLoading(false); }, 1500);
 
       // Pause/play with Space
       window.addEventListener('keydown', (e) => {
