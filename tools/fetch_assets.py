@@ -70,6 +70,15 @@ def fetch_three_vendor() -> None:
         _write(out, data)
     print(f"Vendored Three.js {version} under {VENDOR_DIR/'three'}")
 
+    # es-module-shims for wider importmap support across browsers/automation
+    try:
+        shims_url = "https://unpkg.com/es-module-shims@1.10.0/dist/es-module-shims.js"
+        data = _download(shims_url)
+        _write(VENDOR_DIR / "es-module-shims.js", data)
+        print("Vendored es-module-shims.js")
+    except Exception as e:
+        print(f"Warning: failed to download es-module-shims: {e}")
+
 
 def fetch_kenney_nature() -> None:
     # Kenney Nature kit (CC0). We only need a subset; download once and keep.
