@@ -48,7 +48,7 @@
       window.onerror = (msg, src, line, col, err) => { const c = document.getElementById('conn'); if (c) c.textContent = 'ws: error'; const l = document.getElementById('loading'); if (l) l.style.display='none'; console.error('Error:', msg, err); };
       window.onunhandledrejection = (e) => { const c = document.getElementById('conn'); if (c) c.textContent = 'ws: promise error'; const l = document.getElementById('loading'); if (l) l.style.display='none'; console.error('Unhandled promise:', e); };
 
-      import * as THREE from 'three';
+      import * as THREE from '/vendor/three/build/three.module.js';
       import { OrbitControls } from '/vendor/three/examples/jsm/controls/OrbitControls.js';
       import { GLTFLoader } from '/vendor/three/examples/jsm/loaders/GLTFLoader.js';
       import { RGBELoader } from '/vendor/three/examples/jsm/loaders/RGBELoader.js';
