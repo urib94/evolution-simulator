@@ -35,6 +35,11 @@
     <div id="loading">Loading assets…</div>
     <canvas id="canvas3d"></canvas>
     <script type="module">
+      // Global error handlers to surface issues in HUD and hide loader
+      window._hudError = '';
+      window.onerror = (msg, src, line, col, err) => { const c = document.getElementById('conn'); if (c) c.textContent = 'ws: error'; const l = document.getElementById('loading'); if (l) l.style.display='none'; console.error('Error:', msg, err); };
+      window.onunhandledrejection = (e) => { const c = document.getElementById('conn'); if (c) c.textContent = 'ws: promise error'; const l = document.getElementById('loading'); if (l) l.style.display='none'; console.error('Unhandled promise:', e); };
+
       import * as THREE from '/vendor/three/build/three.module.js';
       import { OrbitControls } from '/vendor/three/examples/jsm/controls/OrbitControls.js';
       import { GLTFLoader } from '/vendor/three/examples/jsm/loaders/GLTFLoader.js';
@@ -94,7 +99,9 @@
       ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
 
       // Creature instancing
-      const creatureGeo = new THREE.CapsuleGeometry(0.25, 0.6, 1, 8);
+      let creatureGeo;
+      try { creatureGeo = new THREE.CapsuleGeometry(0.25, 0.6, 1, 8); }
+      catch (e) { console.warn('CapsuleGeometry unavailable, using CylinderGeometry'); creatureGeo = new THREE.CylinderGeometry(0.25, 0.25, 0.9, 10); }
       const creatureMatHerb = new THREE.MeshStandardMaterial({ color: 0x5fb067, metalness: 0.0, roughness: 0.9 });
       const creatureMatPred = new THREE.MeshStandardMaterial({ color: 0xe39d3a, metalness: 0.0, roughness: 0.85 });
       let herbInst = new THREE.InstancedMesh(creatureGeo, creatureMatHerb, 1);
@@ -139,6 +146,14 @@
       let lastTime = performance.now();
       let wsRef = null;
       let pausedState = false;
+      async function initialPing() {
+        try {
+          const r = await fetch('/ws-check');
+          const j = await r.json();
+          const v = document.getElementById('ver'); if (j && j.version && v) v.textContent = `ver: ${j.version}`;
+        } catch (e) { console.warn('ws-check failed'); }
+      }
+      initialPing();
       function connect() {
         const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
         const ws = new WebSocket(`${wsProto}://${location.host}/ws`);
@@ -178,6 +193,8 @@
       connect();
       // Fallback: if ws doesn't connect, hide loader after first render
       setTimeout(() => { if (!wsRef || wsRef.readyState !== WebSocket.OPEN) setLoading(false); }, 1500);
+      // Also hide loader immediately to avoid being stuck due to any transient error
+      setLoading(false);
 
       // Pause/play with Space
       window.addEventListener('keydown', (e) => {
